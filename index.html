@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BoardForge AI — Custom Game &amp; AI Agent Battle Arena</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0b0f19;
+      --card: #111827;
+      --border: #1f2937;
+      --foreground: #f3f4f6;
+      --muted-foreground: #9ca3af;
+      --placeholder: #6b7280;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1f2937;
+      --secondary-foreground: #e5e7eb;
+      --link: #60a5fa;
+      --code-foreground: #93c5fd;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --foreground: #0f172a;
+        --muted-foreground: #64748b;
+        --placeholder: #94a3b8;
+        --primary: #2563eb;
+        --primary-foreground: #ffffff;
+        --secondary: #f1f5f9;
+        --secondary-foreground: #0f172a;
+        --link: #2563eb;
+        --code-foreground: #1d4ed8;
+      }
+    }
+    .sq-light { background-color: color-mix(in srgb, var(--foreground) 5%, var(--card)); }
+    .sq-dark  { background-color: color-mix(in srgb, var(--foreground) 13%, var(--card)); }
+    .sq-goal {
+      background: radial-gradient(circle at 50% 50%, #ef4444 0%, #b91c1c 80%, #7f1d1d 100%) !important;
+      box-shadow: inset 0 0 0 2px #fca5a5;
+    }
+    .sq-portal {
+      background: radial-gradient(circle at 50% 50%, #a855f7 0%, #6d28d9 75%, #3b0764 100%) !important;
+      box-shadow: inset 0 0 0 1.5px #d8b4fe;
+    }
+    .sq-lava {
+      background: repeating-linear-gradient(45deg, #27272a, #27272a 5px, #7c2d12 5px, #7c2d12 10px) !important;
+      box-shadow: inset 0 0 0 1.5px #f97316;
+    }
+    .sq-promo {
+      background: radial-gradient(circle at 50% 50%, #facc15 0%, #ca8a04 80%, #713f12 100%) !important;
+      box-shadow: inset 0 0 0 1.5px #fef08a;
+    }
+    .sq-from { box-shadow: inset 0 0 0 2.5px rgba(250, 204, 21, 0.9); }
+    .sq-to   { box-shadow: inset 0 0 0 2.5px rgba(56, 189, 248, 0.95); }
+    .sq-sel  { box-shadow: inset 0 0 0 3px var(--primary); }
+
+    .piece-token {
+      width: 82%;
+      height: 82%;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      line-height: 1;
+      user-select: none;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.35), inset 0 1px 1px rgba(255,255,255,0.35);
+      transition: transform 0.12s ease;
+    }
+    .piece-token:hover { transform: scale(1.07); }
+    .p-P1 { background: linear-gradient(145deg, #3b82f6, #1d4ed8); color: #fff; border: 1.5px solid #93c5fd; }
+    .p-P2 { background: linear-gradient(145deg, #f43f5e, #be123c); color: #fff; border: 1.5px solid #fda4af; }
+    .p-P3 { background: linear-gradient(145deg, #10b981, #047857); color: #fff; border: 1.5px solid #6ee7b7; }
+    .p-P4 { background: linear-gradient(145deg, #f59e0b, #b45309); color: #fff; border: 1.5px solid #fde68a; }
+    .p-NEUTRAL { background: linear-gradient(145deg, #64748b, #334155); color: #e2e8f0; border: 1.5px solid #94a3b8; }
+    .piece-king { box-shadow: 0 0 0 2px #fde047, 0 2px 6px rgba(0,0,0,0.45); }
+    .legal-dot { width: 30%; height: 30%; border-radius: 9999px; background: rgba(56,189,248,0.9); pointer-events: none; }
+    .legal-cap { position: absolute; inset: 2px; border-radius: 9999px; border: 2.5px solid #f43f5e; pointer-events: none; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-[1440px] mx-auto p-3 sm:p-4 space-y-3">
+
+    <!-- Top Brand, Navigation & Share Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 via-amber-500 to-blue-500 flex items-center justify-center text-white font-black text-sm shadow-sm">⚡</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <input id="gameTitleInput" type="text" value="Red Square Chess" class="bg-transparent font-bold text-base sm:text-lg focus:outline-none focus:underline w-44 sm:w-56" title="Click to rename your game" />
+              <span class="text-xs px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 border border-rose-500/30 font-semibold">BoardForge AI</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Invent custom board games · Build AI agents · Watch them battle live</p>
+          </div>
+        </div>
+
+        <!-- Main View Switcher + Share Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-[var(--border)] p-0.5 bg-[var(--background)] text-xs overflow-x-auto whitespace-nowrap">
+            <button data-view="arena" class="nav-tab px-3 py-1.5 rounded-md font-semibold cursor-pointer">⚔️ Live Arena</button>
+            <button data-view="rules" class="nav-tab px-3 py-1.5 rounded-md font-medium cursor-pointer">🛠️ Rule Lab &amp; Scorer</button>
+            <button data-view="agents" class="nav-tab px-3 py-1.5 rounded-md font-medium cursor-pointer">🤖 Agent Garage &amp; Elo</button>
+          </div>
+          <button id="btnShareLink" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap">
+            🔗 Share Game Link
+          </button>
+          <button id="btnExportJson" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-medium cursor-pointer whitespace-nowrap">
+            📋 JSON
+          </button>
+        </div>
+      </div>
+
+      <!-- Toast Feedback -->
+      <div id="globalToast" class="hidden text-xs px-3 py-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-500 font-medium"></div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: LIVE AI AGENT SPECTATOR ARENA                               -->
+    <!-- =================================================================== -->
+    <section id="view-arena" class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <!-- Left: Board & Match Controls -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+        <!-- Live Match Status -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="liveDot" class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+            <span id="liveStatus" class="font-semibold truncate">Ready — Hit Watch Live Match</span>
+          </div>
+          <span id="liveMeta" class="font-mono text-[var(--muted-foreground)] shrink-0">Ply 0</span>
+        </div>
+
+        <!-- Board -->
+        <div class="w-full max-w-[560px] mx-auto">
+          <div id="arenaBoard" class="aspect-square w-full select-none rounded-lg overflow-hidden border border-[var(--border)]"></div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnWatch" class="px-3.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">▶ Watch Live Match</button>
+            <button id="btnStep" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-medium cursor-pointer">Step</button>
+            <button id="btnResetMatch" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-medium cursor-pointer">New Match</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chkPlayHuman" type="checkbox" class="accent-[var(--primary)]" />
+              <span>Play as P1</span>
+            </label>
+            <select id="liveSpeed" class="rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-xs">
+              <option value="550">Broadcast</option>
+              <option value="180" selected>Fast</option>
+              <option value="45">Turbo</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Seat Lineup + Live Diplomacy Feed -->
+      <div class="lg:col-span-5 space-y-3">
+        <!-- Competing Agents Lineup -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Competing AI Agents</h2>
+            <button id="btnShuffleLineup" class="text-xs px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer">🔀 Shuffle Agents</button>
+          </div>
+          <div id="seatLineup" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- Active Rule Summary Chips -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold">Active Ruleset</span>
+            <button data-jump="rules" class="jump-btn text-[var(--link)] hover:underline cursor-pointer">Edit Rules →</button>
+          </div>
+          <div id="ruleChips" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+        </div>
+
+        <!-- Live Play-by-Play & Diplomacy Feed -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <h2 class="text-sm font-bold">Live Play-by-Play &amp; Diplomacy</h2>
+            <span class="text-[11px] text-[var(--muted-foreground)]">Real-time arena log</span>
+          </div>
+          <div id="liveFeed" class="space-y-2 max-h-[340px] overflow-y-auto pr-1 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: RULE COMPOSER, MAP PAINTER & 24-GAME DESIGN SCORER          -->
+    <!-- =================================================================== -->
+    <section id="view-rules" class="hidden grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
+      <!-- Left: Rule Composer -->
+      <div class="xl:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+          <h2 class="text-sm font-bold">Rule Composer</h2>
+          <div class="flex flex-wrap gap-1 text-[11px]">
+            <button data-preset="redSquare" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">🟥 Red Sq</button>
+            <button data-preset="fortressHold" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">🏰 Hill</button>
+            <button data-preset="portalBlitz" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">🌀 2P Blitz</button>
+            <button data-preset="necroChaos" class="preset-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">💀 Necro</button>
+          </div>
+        </div>
+
+        <!-- Plain English Quick Tweak -->
+        <form id="promptForm" class="flex gap-1.5">
+          <input id="promptInput" type="text" placeholder="Type twist: '11x11, portals, hold 1 round, swift king'" class="flex-1 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+          <button type="submit" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">Apply</button>
+        </form>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)]">Board Size</span>
+            <select id="cfgSize" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-xs">
+              <option value="9">9×9</option>
+              <option value="11">11×11</option>
+              <option value="13" selected>13×13</option>
+              <option value="15">15×15</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)]">Players</span>
+            <select id="cfgPlayers" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-xs">
+              <option value="4" selected>4 Players</option>
+              <option value="2">2 Players (1v1)</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)]">Army</span>
+            <select id="cfgArmy" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-xs">
+              <option value="full" selected>Full 16-Piece</option>
+              <option value="compact">Compact 12-Piece</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)]">Red Square Goal</span>
+            <select id="cfgGoal" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-xs">
+              <option value="instant" selected>Instant King Win</option>
+              <option value="hold1">Hold 1 Round</option>
+              <option value="off">Off (Elimination)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 text-xs">
+          <label class="flex items-center gap-1.5 px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+            <input id="cfgPortals" type="checkbox" class="accent-[var(--primary)]" /> 🌀 Portals
+          </label>
+          <label class="flex items-center gap-1.5 px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+            <input id="cfgLava" type="checkbox" class="accent-[var(--primary)]" /> 🌋 Lava
+          </label>
+          <label class="flex items-center gap-1.5 px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+            <input id="cfgPromo" type="checkbox" class="accent-[var(--primary)]" /> ⭐ Promo
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-[var(--border)]">
+          <label class="space-y-1 col-span-2">
+            <span class="text-[var(--muted-foreground)]">Pawn Movement</span>
+            <select id="cfgPawn" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-xs">
+              <option value="omni" selected>Omni 1-sq Ortho + Diag Capture</option>
+              <option value="forward">Toward-Center Ortho + Diag Capture</option>
+              <option value="miniking">Mini-King (8-Way Move &amp; Cap)</option>
+              <option value="dash">Dash Pawn (1–2 sq Ortho + Diag Cap)</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)]">King Speed</span>
+            <select id="cfgKingSpeed" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-xs">
+              <option value="1" selected>1 Square</option>
+              <option value="2">2 Sq (Swift)</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)]">Slider Range</span>
+            <select id="cfgRange" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-xs">
+              <option value="99" selected>Unlimited</option>
+              <option value="5">Max 5 Sq</option>
+              <option value="3">Max 3 Sq</option>
+            </select>
+          </label>
+          <label class="col-span-2 flex items-center justify-between px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+            <span>🐴 Super Knights (+2-sq Diag Leap)</span>
+            <input id="cfgSuperKnight" type="checkbox" class="accent-[var(--primary)]" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)]">On King Capture</span>
+            <select id="cfgSurrender" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-xs">
+              <option value="inherit" selected>Surrender Army</option>
+              <option value="vanish">Pieces Vanish</option>
+              <option value="freeze">Freeze Stone</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[var(--muted-foreground)]">Diplomacy</span>
+            <select id="cfgDiplomacy" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-xs">
+              <option value="dynamic" selected>Dynamic Pacts</option>
+              <option value="ffa">Pure FFA</option>
+              <option value="teams">2v2 Teams</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <!-- Center: Interactive Map Painter Preview -->
+      <div class="xl:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold">Map Tile Painter</h2>
+          <div class="flex gap-1 text-xs" id="paintToolbar">
+            <button data-paint="goal" class="paint-btn px-2 py-1 rounded border cursor-pointer" title="Paint Red Goal">🟥</button>
+            <button data-paint="portal" class="paint-btn px-2 py-1 rounded border cursor-pointer" title="Paint Portal">🌀</button>
+            <button data-paint="lava" class="paint-btn px-2 py-1 rounded border cursor-pointer" title="Paint Lava">🌋</button>
+            <button data-paint="promo" class="paint-btn px-2 py-1 rounded border cursor-pointer" title="Paint Promo">⭐</button>
+            <button data-paint="erase" class="paint-btn px-2 py-1 rounded border cursor-pointer" title="Erase Tile">🧹</button>
+          </div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">Click any square below to toggle special tiles on your custom map.</p>
+        <div class="w-full max-w-[420px] mx-auto">
+          <div id="painterBoard" class="aspect-square w-full select-none rounded-lg overflow-hidden border border-[var(--border)]"></div>
+        </div>
+        <button data-jump="arena" class="jump-btn w-full py-2 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold hover:opacity-90 cursor-pointer">
+          Watch This Map in Live Arena →
+        </button>
+      </div>
+
+      <!-- Right: 24-Game Design Health Scorer -->
+      <div class="xl:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Design Health Scorer</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Tests balance &amp; fun across 24 AI matches</p>
+          </div>
+          <button id="btnRunBatch" class="px-3 py-2 rounded-lg bg-gradient-to-r from-rose-500 to-amber-500 text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer shrink-0">
+            ⚡ Score Rules (24G)
+          </button>
+        </div>
+
+        <div id="batchProgressWrap" class="hidden space-y-1">
+          <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+            <span id="batchProgressLabel">Simulating...</span>
+            <span id="batchProgressPct" class="font-mono">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[var(--background)] overflow-hidden border border-[var(--border)]">
+            <div id="batchProgressBar" class="h-full bg-[var(--primary)]" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 flex items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="text-xs text-[var(--muted-foreground)]">Design Score</div>
+            <div class="flex items-baseline gap-2">
+              <span id="scoreNum" class="text-3xl font-black tabular-nums">--</span>
+              <span id="scoreGrade" class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--secondary)]">--</span>
+            </div>
+            <p id="scoreVerdict" class="text-xs text-[var(--muted-foreground)]">Click Score Rules to test this variant.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-1 text-[11px] shrink-0" id="subScores"></div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
+          <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]"><div class="text-[10px] text-[var(--muted-foreground)]">Plies</div><div id="statPlies" class="font-bold font-mono">--</div></div>
+          <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]"><div class="text-[10px] text-[var(--muted-foreground)]">Caps</div><div id="statCaps" class="font-bold font-mono">--</div></div>
+          <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]"><div class="text-[10px] text-[var(--muted-foreground)]">K-Falls</div><div id="statKingFalls" class="font-bold font-mono">--</div></div>
+          <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]"><div class="text-[10px] text-[var(--muted-foreground)]">Goal%</div><div id="statGoalRate" class="font-bold font-mono">--</div></div>
+        </div>
+
+        <div id="winRateBars" class="space-y-1.5 text-xs"></div>
+        <div id="criticList" class="space-y-1.5 text-xs pt-2 border-t border-[var(--border)]"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: AGENT GARAGE (NO-CODE + JS CODE-A-BOT) & ELO TOURNAMENT     -->
+    <!-- =================================================================== -->
+    <section id="view-agents" class="hidden grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
+      <!-- Left: Create / Edit Custom AI Agent -->
+      <div class="xl:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+          <div>
+            <h2 class="text-sm font-bold">Create Your Own AI Agent</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Tune personality sliders OR write custom JS scoring code</p>
+          </div>
+          <div class="inline-flex rounded border border-[var(--border)] p-0.5 bg-[var(--background)] text-[11px]">
+            <button id="agentModeSlider" class="px-2 py-1 rounded font-semibold cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">No-Code</button>
+            <button id="agentModeCode" class="px-2 py-1 rounded font-medium cursor-pointer">JS Code</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 text-xs">
+          <label class="col-span-1 space-y-1">
+            <span class="text-[var(--muted-foreground)]">Icon</span>
+            <input id="agIcon" type="text" value="🦊" maxlength="2" class="w-full text-center rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 text-sm" />
+          </label>
+          <label class="col-span-3 space-y-1">
+            <span class="text-[var(--muted-foreground)]">Agent Name</span>
+            <input id="agName" type="text" value="ShadowFox" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs font-semibold" />
+          </label>
+        </div>
+
+        <label class="block space-y-1 text-xs">
+          <span class="text-[var(--muted-foreground)]">Table-Talk Catchphrase</span>
+          <input id="agCatchphrase" type="text" value="Trust is temporary—only the Red Square is forever!" class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs" />
+        </label>
+
+        <!-- No-Code Strategy Sliders -->
+        <div id="sliderPanel" class="space-y-2.5 text-xs pt-1">
+          <div class="space-y-1">
+            <div class="flex justify-between"><span>🎯 Goal Rush (Race King to Red Square)</span><span id="valRush" class="font-mono font-bold">75</span></div>
+            <input id="slRush" type="range" min="0" max="100" value="75" class="w-full accent-[var(--primary)]" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><span>⚔️ Aggression (Captures &amp; Trades)</span><span id="valAggro" class="font-mono font-bold">65</span></div>
+            <input id="slAggro" type="range" min="0" max="100" value="65" class="w-full accent-[var(--primary)]" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><span>👑 King Hunter (Hunt Rival Kings)</span><span id="valHunt" class="font-mono font-bold">80</span></div>
+            <input id="slHunt" type="range" min="0" max="100" value="80" class="w-full accent-[var(--primary)]" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><span>🛡️ Caution (Protect Own Pieces &amp; King)</span><span id="valSafe" class="font-mono font-bold">70</span></div>
+            <input id="slSafe" type="range" min="0" max="100" value="70" class="w-full accent-[var(--primary)]" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><span>🤝 Loyalty (0 = Ruthless Betrayer, 100 = Loyal Ally)</span><span id="valLoyal" class="font-mono font-bold">30</span></div>
+            <input id="slLoyal" type="range" min="0" max="100" value="30" class="w-full accent-[var(--primary)]" />
+          </div>
+        </div>
+
+        <!-- JS Code-a-Bot Panel -->
+        <div id="codePanel" class="hidden space-y-2 text-xs pt-1">
+          <p class="text-[var(--muted-foreground)]">
+            Return a numeric score for each candidate move. Available fields:
+            <code class="text-[var(--code-foreground)]">m.piece, m.captured, m.isGoal, m.isPromo, m.isPortal, m.distBefore, m.distAfter, m.destAttacked, m.fromAttacked, m.kingInDanger, m.isAllyTarget</code>
+          </p>
+          <textarea id="agCode" rows="9" class="w-full font-mono text-[11px] p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">// Example: Aggressive King-Runner &amp; Queen-Hunter
+let s = (Math.random() - 0.5) * 0.5;
+if (m.piece === "K" &amp;&amp; m.isGoal) return 10000;
+if (m.captured === "K") return 5000;
+if (m.captured) s += m.capturedVal * 5 - (m.destAttacked ? m.pieceVal * 2.5 : 0);
+if (m.isPromo &amp;&amp; m.piece === "P") s += 30;
+if (m.piece === "K") {
+  if (m.destAttacked) s -= 250;
+  else s += (m.distBefore - m.distAfter) * 14;
+} else {
+  if (m.destAttacked &amp;&amp; !m.captured) s -= m.pieceVal * 2.5;
+  s += (m.distBefore - m.distAfter) * 2.2;
+}
+return s;</textarea>
+          <div id="codeErr" class="hidden text-rose-500 font-mono text-[11px]"></div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button id="btnSaveAgent" class="flex-1 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold hover:opacity-90 cursor-pointer">
+            + Add Agent to Arena Roster
+          </button>
+        </div>
+
+        <!-- External Webhook API Spec Preview -->
+        <details class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 text-xs">
+          <summary class="font-semibold cursor-pointer">🔌 Connect External LLM / Python Agent (Webhook API Spec)</summary>
+          <p class="text-[var(--muted-foreground)] mt-1.5 mb-2">When hosted with a match server, any player's external bot can play live via one JSON endpoint:</p>
+          <pre class="text-[11px] font-mono overflow-x-auto p-2 rounded bg-[var(--card)] border border-[var(--border)]">POST https://your-agent.example/turn
+Req: { "player": "P1", "board": {...}, "legalMoves": [["c3","c4"],...], "diplomacyLog": [...] }
+Res: { "from": "c3", "to": "c4", "allies": ["P2"], "diplomacy": "Truce on the West?" }</pre>
+        </details>
+      </div>
+
+      <!-- Right: Live Elo Tournament Leaderboard & Roster -->
+      <div class="xl:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+          <div>
+            <h2 class="text-sm font-bold">AI Agent Tournament &amp; Elo Leaderboard</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Pit all roster agents against each other on your active custom ruleset</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnRunTournament" class="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-500 via-purple-500 to-rose-500 text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer">
+              🏆 Run 32-Match Tournament
+            </button>
+            <button id="btnResetElo" class="px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs cursor-pointer">Reset Elo</button>
+          </div>
+        </div>
+
+        <div id="tourneyProgressWrap" class="hidden space-y-1">
+          <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+            <span id="tourneyLabel">Running matches...</span>
+            <span id="tourneyPct" class="font-mono">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[var(--background)] overflow-hidden border border-[var(--border)]">
+            <div id="tourneyBar" class="h-full bg-purple-500" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Leaderboard Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-2">#</th>
+                <th class="py-2 pr-2">Agent</th>
+                <th class="py-2 pr-2">Type</th>
+                <th class="py-2 pr-2 text-right">Elo</th>
+                <th class="py-2 pr-2 text-right">W / G</th>
+                <th class="py-2 pr-2 text-right">Win%</th>
+                <th class="py-2 pr-2 text-right">K-Caps</th>
+                <th class="py-2 text-right">Arena</th>
+              </tr>
+            </thead>
+            <tbody id="eloTableBody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // BoardForge AI — Game Engine, Custom Agent Sandbox, URL Sharing & Elo
+    // =========================================================================
+    const COLS = "abcdefghijklmno";
+    const PIECE_GLYPHS = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘", P: "♙" };
+    const PIECE_VALS = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 100 };
+    const PLAYER_META = {
+      P1: { name: "Azure",   color: "#3b82f6", bg: "bg-blue-500" },
+      P2: { name: "Crimson", color: "#f43f5e", bg: "bg-rose-500" },
+      P3: { name: "Emerald", color: "#10b981", bg: "bg-emerald-500" },
+      P4: { name: "Amber",   color: "#f59e0b", bg: "bg-amber-500" },
+    };
+
+    const P1_FULL = [
+      ["K",0,0],["N",0,1],["N",1,0],["Q",1,1],["R",0,2],["R",2,0],["B",1,2],["B",2,1],
+      ["P",0,3],["P",3,0],["P",0,4],["P",1,3],["P",2,2],["P",3,1],["P",4,0],["P",3,3],
+    ];
+    const P1_COMPACT = [
+      ["K",0,0],["N",0,1],["N",1,0],["Q",1,1],["R",0,2],["R",2,0],["B",1,2],["B",2,1],
+      ["P",0,3],["P",3,0],["P",2,2],["P",3,3],
+    ];
+
+    const PRESETS = {
+      redSquare:    { title: "Red Square Chess", size: 13, players: 4, army: "full", goal: "instant", portals: false, lava: false, promo: false, pawn: "omni", kingSpeed: 1, range: 99, superKnight: false, surrender: "inherit", diplomacy: "dynamic" },
+      fortressHold: { title: "King of the Hill", size: 11, players: 4, army: "full", goal: "hold1", portals: true, lava: true, promo: true, pawn: "omni", kingSpeed: 1, range: 5, superKnight: false, surrender: "vanish", diplomacy: "dynamic" },
+      portalBlitz:  { title: "Portal Blitz 1v1", size: 9,  players: 2, army: "compact", goal: "instant", portals: true, lava: true, promo: true, pawn: "dash", kingSpeed: 2, range: 99, superKnight: true, surrender: "vanish", diplomacy: "ffa" },
+      necroChaos:   { title: "Necro Chaos",      size: 13, players: 4, army: "full", goal: "off", portals: false, lava: false, promo: true, pawn: "miniking", kingSpeed: 1, range: 99, superKnight: false, surrender: "inherit", diplomacy: "ffa" },
+    };
+
+    // Built-in competing AI agents (each has distinct strategy weights or custom JS!)
+    let agentRoster = [
+      { id: "rushbot",    icon: "👑", name: "RushBot",      mode: "sliders", rush: 95, aggro: 45, hunt: 50, safe: 70, loyal: 55, catchphrase: "Clear the lane—my King is sprinting for the Red Square!", elo: 1200, games: 0, wins: 0, kingCaps: 0 },
+      { id: "backstab",   icon: "🗡️", name: "Backstabber",  mode: "sliders", rush: 50, aggro: 85, hunt: 98, safe: 55, loyal: 5,  catchphrase: "Sure, we're allies... until your King blinks!", elo: 1200, games: 0, wins: 0, kingCaps: 0 },
+      { id: "ironwall",   icon: "🛡️", name: "IronFortress", mode: "sliders", rush: 55, aggro: 55, hunt: 65, safe: 95, loyal: 75, catchphrase: "My fortress holds—come break your Queens on my shields.", elo: 1200, games: 0, wins: 0, kingCaps: 0 },
+      { id: "diplomat",   icon: "🤝", name: "GrandEnvoy",   mode: "sliders", rush: 72, aggro: 60, hunt: 72, safe: 80, loyal: 90, catchphrase: "United against the leader—divide and conquer!", elo: 1200, games: 0, wins: 0, kingCaps: 0 },
+      { id: "chaos",      icon: "🌀", name: "PortalChaos",  mode: "sliders", rush: 68, aggro: 95, hunt: 85, safe: 35, loyal: 20, catchphrase: "Expect the unexpected—nowhere on this board is safe!", elo: 1200, games: 0, wins: 0, kingCaps: 0 },
+      { id: "grandmaster",icon: "⚖️", name: "TacticianX",   mode: "sliders", rush: 80, aggro: 75, hunt: 82, safe: 85, loyal: 45, catchphrase: "Every square is calculated.", elo: 1200, games: 0, wins: 0, kingCaps: 0 },
+    ];
+
+    let seatAgents = { P1: "rushbot", P2: "backstab", P3: "ironwall", P4: "diplomat" };
+    let config = { ...PRESETS.redSquare };
+    let customTiles = {};
+    let paintMode = "goal";
+    let activeView = "arena";
+    let agentCreateMode = "sliders";
+
+    function xyToSq(x, y) { return COLS[x] + (y + 1); }
+    function sqToXY(sq) { return [COLS.indexOf(sq[0]), parseInt(sq.slice(1), 10) - 1]; }
+    function inBounds(x, y, N) { return x >= 0 && x < N && y >= 0 && y < N; }
+    function chebyshevXY(x1, y1, x2, y2) { return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2)); }
+    function activePlayerList(cfg) { return cfg.players === 2 ? ["P1", "P3"] : ["P1", "P2", "P3", "P4"]; }
+    function getAgent(id) { return agentRoster.find(a => a.id === id) || agentRoster[0]; }
+
+    function buildDefaultTiles(cfg) {
+      const tiles = {}, N = cfg.size, mid = Math.floor(N / 2);
+      if (cfg.goal !== "off") tiles[xyToSq(mid, mid)] = "goal";
+      if (cfg.portals) {
+        tiles[xyToSq(mid, 1)] = "portal"; tiles[xyToSq(mid, N - 2)] = "portal";
+        tiles[xyToSq(1, mid)] = "portal"; tiles[xyToSq(N - 2, mid)] = "portal";
+      }
+      if (cfg.lava) {
+        const off = N >= 13 ? 2 : 1;
+        tiles[xyToSq(mid - off, mid)] = "lava"; tiles[xyToSq(mid + off, mid)] = "lava";
+        tiles[xyToSq(mid, mid - off)] = "lava"; tiles[xyToSq(mid, mid + off)] = "lava";
+      }
+      if (cfg.promo) {
+        const off = N >= 13 ? 3 : 2;
+        tiles[xyToSq(mid - off, mid - off)] = "promo"; tiles[xyToSq(mid + off, mid + off)] = "promo";
+        tiles[xyToSq(mid - off, mid + off)] = "promo"; tiles[xyToSq(mid + off, mid - off)] = "promo";
+      }
+      return tiles;
+    }
+
+    function getPortalPairs(tiles) {
+      const ps = Object.keys(tiles).filter(sq => tiles[sq] === "portal").sort();
+      const map = {};
+      for (let i = 0; i + 1 < ps.length; i += 2) { map[ps[i]] = ps[i + 1]; map[ps[i + 1]] = ps[i]; }
+      return map;
+    }
+
+    function mirrorXY(p, x, y, N) {
+      if (p === "P1") return [x, y];
+      if (p === "P2") return [x, N - 1 - y];
+      if (p === "P3") return [N - 1 - x, N - 1 - y];
+      return [N - 1 - x, y];
+    }
+
+    function createGameState(cfg, tilesOverride, seatMap) {
+      const N = cfg.size, pList = activePlayerList(cfg);
+      const template = (cfg.army === "compact" || N <= 9) ? P1_COMPACT : P1_FULL;
+      const tiles = tilesOverride ? { ...tilesOverride } : buildDefaultTiles(cfg);
+      const board = {};
+      for (const p of pList) {
+        for (const [type, x, y] of template) {
+          const [mx, my] = mirrorXY(p, x, y, N);
+          const sq = xyToSq(mx, my);
+          if (tiles[sq] === "lava") delete tiles[sq];
+          board[sq] = { owner: p, type };
+        }
+      }
+      const allies = {};
+      for (const p of pList) {
+        if (cfg.diplomacy === "teams" && pList.length === 4) {
+          allies[p] = p === "P1" ? ["P2"] : p === "P2" ? ["P1"] : p === "P3" ? ["P4"] : ["P3"];
+        } else allies[p] = [];
+      }
+      return {
+        cfg: { ...cfg }, tiles, portalMap: getPortalPairs(tiles),
+        goalSquares: Object.keys(tiles).filter(sq => tiles[sq] === "goal"),
+        board, players: pList, alive: [...pList], eliminated: {},
+        seatMap: seatMap ? { ...seatMap } : { ...seatAgents },
+        turnIndex: 0, ply: 0, round: 1, winner: null, winType: null, winReason: null,
+        holdTracker: {}, allies, lastMove: null,
+        stats: { captures: 0, kingFalls: 0, promos: 0, portals: 0, kingCapsByPlayer: { P1: 0, P2: 0, P3: 0, P4: 0 } },
+        log: [],
+      };
+    }
+
+    function isFriendly(a, b, cfg, allies) {
+      if (a === b) return true;
+      return cfg.diplomacy === "teams" && allies?.[a]?.includes(b);
+    }
+
+    function getPieceMoves(state, sq) {
+      const pc = state.board[sq];
+      if (!pc || pc.owner === "NEUTRAL") return [];
+      const { owner, type } = pc, cfg = state.cfg, N = cfg.size, mid = Math.floor(N / 2);
+      const [x, y] = sqToXY(sq), board = state.board, tiles = state.tiles, res = [];
+      const empty = (nx, ny) => inBounds(nx, ny, N) && tiles[xyToSq(nx, ny)] !== "lava" && !board[xyToSq(nx, ny)];
+      const landOrCap = (nx, ny) => {
+        if (!inBounds(nx, ny, N)) return false;
+        const nsq = xyToSq(nx, ny);
+        if (tiles[nsq] === "lava") return false;
+        return !board[nsq] || (board[nsq].owner !== "NEUTRAL" && !isFriendly(owner, board[nsq].owner, cfg, state.allies));
+      };
+      const capOnly = (nx, ny) => {
+        if (!inBounds(nx, ny, N)) return false;
+        const nsq = xyToSq(nx, ny);
+        return tiles[nsq] !== "lava" && !!board[nsq] && board[nsq].owner !== "NEUTRAL" && !isFriendly(owner, board[nsq].owner, cfg, state.allies);
+      };
+
+      if (type === "P") {
+        if (cfg.pawn === "miniking") {
+          for (let dx=-1; dx<=1; dx++) for (let dy=-1; dy<=1; dy++) if ((dx||dy) && landOrCap(x+dx, y+dy)) res.push(xyToSq(x+dx, y+dy));
+        } else {
+          const ms = cfg.pawn === "dash" ? 2 : 1;
+          for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+            if (cfg.pawn === "forward" && Math.abs(x+dx-mid)+Math.abs(y+dy-mid) > Math.abs(x-mid)+Math.abs(y-mid)) continue;
+            for (let s=1; s<=ms; s++) { if (empty(x+dx*s, y+dy*s)) res.push(xyToSq(x+dx*s, y+dy*s)); else break; }
+          }
+          for (const [dx, dy] of [[1,1],[1,-1],[-1,1],[-1,-1]]) if (capOnly(x+dx, y+dy)) res.push(xyToSq(x+dx, y+dy));
+        }
+      } else if (type === "N") {
+        const j = [[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]];
+        if (cfg.superKnight) j.push([2,2],[2,-2],[-2,2],[-2,-2]);
+        for (const [dx, dy] of j) if (landOrCap(x+dx, y+dy)) res.push(xyToSq(x+dx, y+dy));
+      } else if (type === "K") {
+        for (let dx=-1; dx<=1; dx++) for (let dy=-1; dy<=1; dy++) {
+          if (!dx && !dy) continue;
+          for (let s=1; s<=cfg.kingSpeed; s++) {
+            const nx=x+dx*s, ny=y+dy*s;
+            if (!inBounds(nx, ny, N)) break;
+            const nsq = xyToSq(nx, ny);
+            if (tiles[nsq] === "lava") break;
+            if (!board[nsq]) res.push(nsq);
+            else { if (board[nsq].owner !== "NEUTRAL" && !isFriendly(owner, board[nsq].owner, cfg, state.allies)) res.push(nsq); break; }
+          }
+        }
+      } else {
+        const dirs = [];
+        if (type === "B" || type === "Q") dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
+        if (type === "R" || type === "Q") dirs.push([1,0],[-1,0],[0,1],[0,-1]);
+        for (const [dx, dy] of dirs) {
+          for (let s=1; s<=cfg.range; s++) {
+            const nx=x+dx*s, ny=y+dy*s;
+            if (!inBounds(nx, ny, N)) break;
+            const nsq = xyToSq(nx, ny);
+            if (tiles[nsq] === "lava") break;
+            if (!board[nsq]) res.push(nsq);
+            else { if (board[nsq].owner !== "NEUTRAL" && !isFriendly(owner, board[nsq].owner, cfg, state.allies)) res.push(nsq); break; }
+          }
+        }
+      }
+      return res;
+    }
+
+    function getEnemyAttackedSet(state, player) {
+      const atk = new Set(), cfg = state.cfg, N = cfg.size, board = state.board, tiles = state.tiles;
+      for (const [sq, pc] of Object.entries(board)) {
+        if (pc.owner === "NEUTRAL" || isFriendly(player, pc.owner, cfg, state.allies)) continue;
+        const [x, y] = sqToXY(sq);
+        if (pc.type === "P") {
+          const d = cfg.pawn === "miniking" ? [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]] : [[1,1],[1,-1],[-1,1],[-1,-1]];
+          for (const [dx, dy] of d) if (inBounds(x+dx, y+dy, N)) atk.add(xyToSq(x+dx, y+dy));
+        } else if (pc.type === "N") {
+          const j = [[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]];
+          if (cfg.superKnight) j.push([2,2],[2,-2],[-2,2],[-2,-2]);
+          for (const [dx, dy] of j) if (inBounds(x+dx, y+dy, N)) atk.add(xyToSq(x+dx, y+dy));
+        } else if (pc.type === "K") {
+          for (let dx=-1; dx<=1; dx++) for (let dy=-1; dy<=1; dy++) {
+            if (!dx && !dy) continue;
+            for (let s=1; s<=cfg.kingSpeed; s++) {
+              const nx=x+dx*s, ny=y+dy*s;
+              if (!inBounds(nx, ny, N)) break;
+              const nsq = xyToSq(nx, ny);
+              if (tiles[nsq] === "lava") break;
+              atk.add(nsq);
+              if (board[nsq]) break;
+            }
+          }
+        } else {
+          const dirs = [];
+          if (pc.type === "B" || pc.type === "Q") dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
+          if (pc.type === "R" || pc.type === "Q") dirs.push([1,0],[-1,0],[0,1],[0,-1]);
+          for (const [dx, dy] of dirs) {
+            for (let s=1; s<=cfg.range; s++) {
+              const nx=x+dx*s, ny=y+dy*s;
+              if (!inBounds(nx, ny, N)) break;
+              const nsq = xyToSq(nx, ny);
+              if (tiles[nsq] === "lava") break;
+              atk.add(nsq);
+              if (board[nsq]) break;
+            }
+          }
+        }
+      }
+      return atk;
+    }
+
+    function findKing(board, player) {
+      for (const [sq, pc] of Object.entries(board)) if (pc.owner === player && pc.type === "K") return sq;
+      return null;
+    }
+
+    function handleKingFall(state, killer, victim, notes) {
+      state.stats.kingFalls++;
+      state.stats.kingCapsByPlayer[killer] = (state.stats.kingCapsByPlayer[killer] || 0) + 1;
+      state.alive = state.alive.filter(p => p !== victim);
+      let count = 0;
+      for (const [sq, pc] of Object.entries(state.board)) {
+        if (pc.owner === victim) {
+          count++;
+          if (state.cfg.surrender === "inherit") pc.owner = killer;
+          else if (state.cfg.surrender === "freeze") pc.owner = "NEUTRAL";
+          else delete state.board[sq];
+        }
+      }
+      state.eliminated[victim] = { by: killer, ply: state.ply, count };
+      const kAg = getAgent(state.seatMap[killer]);
+      const vAg = getAgent(state.seatMap[victim]);
+      const eff = state.cfg.surrender === "inherit" ? `${count} pcs surrendered to ${kAg.name}` : state.cfg.surrender === "freeze" ? `${count} pcs froze to stone` : `${count} pcs vanished`;
+      notes.push(`👑 ${vAg.icon} ${vAg.name} ELIMINATED (${eff})!`);
+    }
+
+    function applyMove(state, from, to, meta = {}, recordLog = true) {
+      if (state.winner) return null;
+      const player = state.players[state.turnIndex];
+      const moving = state.board[from];
+      if (!moving || moving.owner !== player) return null;
+
+      delete state.board[from];
+      let destSq = to, captured = state.board[destSq] || null;
+      const notes = [];
+
+      if (state.tiles[destSq] === "portal" && state.portalMap[destSq]) {
+        const exitSq = state.portalMap[destSq], exitPc = state.board[exitSq];
+        if (!exitPc || (exitPc.owner !== "NEUTRAL" && !isFriendly(player, exitPc.owner, state.cfg, state.allies))) {
+          if (captured && captured.type === "K") handleKingFall(state, player, captured.owner, notes);
+          if (captured) state.stats.captures++;
+          destSq = exitSq; captured = state.board[destSq] || null;
+          state.stats.portals++;
+          notes.push(`🌀 Warped ${to}→${exitSq}`);
+        }
+      }
+
+      state.board[destSq] = moving;
+      state.ply++;
+
+      if (moving.type === "P" && state.tiles[destSq] === "promo") {
+        moving.type = "Q"; state.stats.promos++;
+        notes.push(`⭐ Promoted to Queen on ${destSq}`);
+      }
+      if (captured) {
+        state.stats.captures++;
+        if (state.cfg.diplomacy === "dynamic" && state.allies[player]?.includes(captured.owner)) {
+          state.allies[player] = state.allies[player].filter(a => a !== captured.owner);
+          notes.push(`🗡️ Betrayed ${getAgent(state.seatMap[captured.owner]).name}!`);
+        }
+        if (captured.type === "K") handleKingFall(state, player, captured.owner, notes);
+      }
+
+      const pAg = getAgent(state.seatMap[player]);
+      if (moving.type === "K" && state.tiles[destSq] === "goal") {
+        if (state.cfg.goal === "instant") {
+          state.winner = player; state.winType = "goal";
+          state.winReason = `${pAg.icon} ${pAg.name} (${PLAYER_META[player].name}) seized the Red Square ${destSq}!`;
+          notes.push(`🏆 VICTORY ON ${destSq}!`);
+        } else if (state.cfg.goal === "hold1") {
+          state.holdTracker[player] = true;
+          notes.push(`👑 Holding ${destSq} — 1 round to win!`);
+        }
+      } else if (moving.type === "K") {
+        state.holdTracker[player] = false;
+      }
+
+      if (!state.winner) {
+        if (state.cfg.diplomacy === "teams" && state.players.length === 4) {
+          const wAlive = state.alive.some(p => p === "P1" || p === "P2");
+          const eAlive = state.alive.some(p => p === "P3" || p === "P4");
+          if (!wAlive || !eAlive) {
+            state.winner = player; state.winType = "last_king";
+            state.winReason = `${wAlive ? "West Team" : "East Team"} won by elimination!`;
+          }
+        } else if (state.alive.length === 1) {
+          const w = state.alive[0], wAg = getAgent(state.seatMap[w]);
+          state.winner = w; state.winType = "last_king";
+          state.winReason = `${wAg.icon} ${wAg.name} (${PLAYER_META[w].name}) is Last King Standing!`;
+        }
+      }
+
+      if (meta.allies && state.cfg.diplomacy === "dynamic") state.allies[player] = meta.allies;
+
+      const entry = { ply: state.ply, round: state.round, player, agentId: state.seatMap[player], piece: moving.type, from, to: destSq, captured, notes, diplomacy: meta.diplomacy || "" };
+      state.lastMove = entry;
+      if (recordLog) { state.log.push(entry); if (state.log.length > 60) state.log.shift(); }
+
+      if (!state.winner) {
+        const prev = state.turnIndex;
+        for (let step=1; step<=state.players.length; step++) {
+          const nxt = (prev + step) % state.players.length;
+          if (state.alive.includes(state.players[nxt])) {
+            if (nxt <= prev) state.round++;
+            state.turnIndex = nxt;
+            break;
+          }
+        }
+        // Check Hold-1 victory at start of next player's turn
+        const np = state.players[state.turnIndex];
+        const ksq = findKing(state.board, np);
+        if (state.cfg.goal === "hold1" && ksq && state.tiles[ksq] === "goal" && state.holdTracker[np]) {
+          const nAg = getAgent(state.seatMap[np]);
+          state.winner = np; state.winType = "goal";
+          state.winReason = `${nAg.icon} ${nAg.name} held the Red Square for a full round!`;
+        }
+      }
+      return entry;
+    }
+
+    // --- Custom Agent Move Chooser (Sliders OR Sandboxed JS Bot!) ---
+    function compileAgentCode(agent) {
+      if (agent.mode !== "code" || !agent.code) return null;
+      if (!agent._compiled) {
+        try { agent._compiled = new Function("m", agent.code); } catch { return null; }
+      }
+      return agent._compiled;
+    }
+
+    function pickAgentMove(state, includeTalk = true) {
+      const player = state.players[state.turnIndex];
+      const agent = getAgent(state.seatMap[player]);
+      const board = state.board, cfg = state.cfg, N = cfg.size, mid = Math.floor(N / 2);
+      const goalTargets = state.goalSquares.length ? state.goalSquares.map(sqToXY) : [[mid, mid]];
+      const distToGoal = (sq) => {
+        const [x, y] = sqToXY(sq);
+        let b = 99;
+        for (const [gx, gy] of goalTargets) b = Math.min(b, chebyshevXY(x, y, gx, gy));
+        return b;
+      };
+
+      const enemyAtk = getEnemyAttackedSet(state, player);
+      const myKing = findKing(board, player);
+      const kingInDanger = myKing && enemyAtk.has(myKing);
+      const myAllies = state.allies[player] || [];
+      const customFn = compileAgentCode(agent);
+
+      // Weight scaling from No-Code sliders (0..100 -> multipliers)
+      const wRush = (agent.rush ?? 70) / 50;
+      const wAggro = (agent.aggro ?? 65) / 50;
+      const wHunt = (agent.hunt ?? 75) / 50;
+      const wSafe = (agent.safe ?? 70) / 50;
+      const wLoyal = (agent.loyal ?? 50) / 50;
+
+      let best = null, bestScore = -1e9;
+      for (const [from, pc] of Object.entries(board)) {
+        if (pc.owner !== player) continue;
+        for (const to of getPieceMoves(state, from)) {
+          let effTo = to;
+          let isPortal = false;
+          if (state.tiles[to] === "portal" && state.portalMap[to]) {
+            const ex = state.portalMap[to], epc = board[ex];
+            if (!epc || (epc.owner !== "NEUTRAL" && !isFriendly(player, epc.owner, cfg, state.allies))) {
+              effTo = ex; isPortal = true;
+            }
+          }
+          const cap = board[effTo] || null;
+          const isGoal = state.tiles[effTo] === "goal";
+          const isPromo = state.tiles[effTo] === "promo";
+          const distBefore = distToGoal(from), distAfter = distToGoal(effTo);
+          const destAttacked = enemyAtk.has(effTo), fromAttacked = enemyAtk.has(from);
+          const isAllyTarget = !!(cap && cfg.diplomacy === "dynamic" && myAllies.includes(cap.owner));
+
+          let score = 0;
+          if (customFn) {
+            try {
+              const res = customFn({
+                from, to: effTo, piece: pc.type, pieceVal: PIECE_VALS[pc.type],
+                captured: cap ? cap.type : null, capturedVal: cap ? PIECE_VALS[cap.type] : 0,
+                isGoal, isPromo, isPortal, distBefore, distAfter,
+                destAttacked, fromAttacked, kingInDanger, isAllyTarget,
+              });
+              score = typeof res === "number" && Number.isFinite(res) ? res : -999;
+            } catch { score = -999; }
+          } else {
+            score = (Math.random() - 0.5) * 0.7;
+            if (pc.type === "K" && isGoal && cfg.goal === "instant") {
+              return { from, to, diplomacy: includeTalk ? agent.catchphrase : "" };
+            }
+            if (pc.type === "K" && isGoal && cfg.goal === "hold1") {
+              score += destAttacked ? -140 * wSafe : 120 * wRush;
+            }
+            if (cap && cap.type === "K") {
+              score += (cfg.surrender === "inherit" ? 900 : 700) * Math.max(0.5, wHunt);
+              if (isAllyTarget) score -= 200 * wLoyal; // loyal agents hesitate slightly, low-loyalty betray instantly
+            } else if (cap) {
+              score += PIECE_VALS[cap.type] * 4.2 * wAggro;
+              if (destAttacked) score -= PIECE_VALS[pc.type] * 2.8 * wSafe;
+              if (isAllyTarget) score -= 11 * wLoyal;
+            }
+            if (pc.type === "P" && isPromo) score += (destAttacked ? 6 : 26) * wAggro;
+            if (isPortal) score += 2.2 * wAggro;
+
+            if (pc.type === "K") {
+              if (destAttacked) score -= 220 * Math.max(0.5, wSafe);
+              else {
+                if (kingInDanger) score += 130 * wSafe;
+                if (cfg.goal !== "off") {
+                  if (distAfter < distBefore) score += (8.0 + (6 - Math.min(6, distAfter)) * 2.5) * wRush;
+                  else if (distAfter > distBefore) score -= 3.5 * wRush;
+                } else score -= 2.5 * wSafe;
+              }
+            } else {
+              if (kingInDanger && cap) score += 18 * wSafe;
+              if (destAttacked && !cap) score -= PIECE_VALS[pc.type] * 2.4 * wSafe;
+              if (fromAttacked && !destAttacked) score += PIECE_VALS[pc.type] * 1.9 * wSafe;
+              if (distAfter < distBefore) score += (pc.type === "P" ? 1.4 : 2.0) * (0.6 + 0.4 * wRush);
+              if (isGoal && !destAttacked) score += 3.0 * wRush;
+
+              // Hunt nearby enemy Kings
+              for (const ep of state.alive) {
+                if (ep === player || isFriendly(player, ep, cfg, state.allies)) continue;
+                const eksq = findKing(board, ep);
+                if (eksq) {
+                  const [ex, ey] = sqToXY(eksq), [tx, ty] = sqToXY(effTo);
+                  if (chebyshevXY(tx, ty, ex, ey) <= 2) score += (state.holdTracker[ep] ? 16 : 2.5) * wHunt;
+                }
+              }
+            }
+          }
+
+          if (score > bestScore) { bestScore = score; best = { from, to, cap, pc }; }
+        }
+      }
+      if (!best) return null;
+
+      let diplomacy = "", allies = [...myAllies];
+      if (includeTalk) {
+        if (state.ply < state.players.length) {
+          diplomacy = agent.catchphrase;
+        } else if (best.cap && best.cap.type === "K") {
+          diplomacy = `Checkmate, ${getAgent(state.seatMap[best.cap.owner]).name}! Your army belongs to ${agent.name} now!`;
+        } else if (cfg.diplomacy === "dynamic" && state.ply % 7 === 0 && state.alive.length >= 3) {
+          const threats = state.alive.filter(p => p !== player)
+            .map(p => ({ p, d: distToGoal(findKing(board, p) || "a1") }))
+            .sort((a, b) => a.d - b.d);
+          if (threats.length >= 2) {
+            const partner = threats[threats.length - 1].p;
+            allies = [partner];
+            diplomacy = `${getAgent(state.seatMap[partner]).name}, temporary pact? ${getAgent(state.seatMap[threats[0].p]).name} is closing in!`;
+          }
+        }
+      }
+      return { from: best.from, to: best.to, diplomacy, allies };
+    }
+
+    // =========================================================================
+    // Batch Scorer + Elo Tournament Engine
+    // =========================================================================
+    const MAX_PLIES = 210;
+
+    function runFastMatch(cfg, tiles, seatMap) {
+      const st = createGameState(cfg, tiles, seatMap);
+      while (!st.winner && st.ply < MAX_PLIES) {
+        const mv = pickAgentMove(st, false);
+        if (!mv) break;
+        applyMove(st, mv.from, mv.to, { allies: mv.allies }, false);
+      }
+      if (!st.winner) st.winType = "draw";
+      return {
+        winner: st.winner,
+        winnerAgentId: st.winner ? st.seatMap[st.winner] : null,
+        winType: st.winType,
+        ply: st.ply,
+        captures: st.stats.captures,
+        kingFalls: st.stats.kingFalls,
+        kingCapsByPlayer: st.stats.kingCapsByPlayer,
+        seatMap: st.seatMap,
+        players: st.players,
+      };
+    }
+
+    function updateEloFromMatch(res) {
+      const K = 28;
+      const participants = res.players.map(p => ({ seat: p, ag: getAgent(res.seatMap[p]) }));
+      for (const x of participants) {
+        x.ag.games++;
+        x.ag.kingCaps += res.kingCapsByPlayer[x.seat] || 0;
+      }
+      if (!res.winner) return;
+      const winObj = participants.find(x => x.seat === res.winner);
+      if (!winObj) return;
+      winObj.ag.wins++;
+      // Pairwise Elo update vs each opponent in the match
+      const scale = 1 / Math.max(1, participants.length - 1);
+      for (const opp of participants) {
+        if (opp.seat === winObj.seat) continue;
+        const expW = 1 / (1 + Math.pow(10, (opp.ag.elo - winObj.ag.elo) / 400));
+        const delta = Math.round(K * scale * (1 - expW));
+        winObj.ag.elo += delta;
+        opp.ag.elo -= delta;
+      }
+    }
+
+    function evaluateDesign(results, cfg) {
+      const n = results.length, pList = activePlayerList(cfg);
+      const wins = {}; pList.forEach(p => wins[p] = 0);
+      let draws = 0, goalWins = 0, sumP = 0, sumC = 0, sumK = 0;
+      for (const r of results) {
+        sumP += r.ply; sumC += r.captures; sumK += r.kingFalls;
+        if (r.winner) { wins[r.winner]++; if (r.winType === "goal") goalWins++; } else draws++;
+      }
+      const avgPlies = sumP / n, avgCaps = sumC / n, avgKingFalls = sumK / n;
+      const drawRate = draws / n, dec = Math.max(1, n - draws), goalRate = goalWins / dec;
+      const sDec = Math.round(25 * Math.max(0, 1 - drawRate * 1.4));
+      const ideal = 1 / pList.length;
+      let maxDev = 0, topSeat = pList[0], topShare = 0;
+      for (const p of pList) {
+        const sh = wins[p] / dec;
+        if (sh > topShare) { topShare = sh; topSeat = p; }
+        maxDev = Math.max(maxDev, Math.abs(sh - ideal));
+      }
+      const sFair = Math.round(25 * Math.max(0, 1 - maxDev / 0.35));
+      let sPace = 25;
+      if (avgPlies < 20) sPace = Math.round(25 * Math.max(0.25, avgPlies / 20));
+      else if (avgPlies > 110) sPace = Math.round(25 * Math.max(0.2, 1 - (avgPlies - 110) / 130));
+      const sDrama = Math.round(25 * Math.min(1, (avgCaps / 14) * 0.55 + (avgKingFalls / 1.5) * 0.45));
+      const total = Math.max(0, Math.min(100, sDec + sFair + sPace + sDrama));
+      const grade = total >= 90 ? "S" : total >= 80 ? "A" : total >= 70 ? "B" : total >= 58 ? "C" : "D";
+
+      const critics = [];
+      if (drawRate > 0.15) critics.push({ tone: "warn", text: `${Math.round(drawRate*100)}% stalled past ${MAX_PLIES} plies.`, fixLabel: "Swift King (2-sq)", fix: () => { config.kingSpeed = 2; } });
+      if (maxDev > 0.15) critics.push({ tone: "warn", text: `${PLAYER_META[topSeat].name} won ${Math.round(topShare*100)}% (ideal ${Math.round(ideal*100)}%).`, fixLabel: cfg.goal === "instant" ? "Hold Red Sq 1 Round" : "Cap Range to 5", fix: () => { if (config.goal === "instant") config.goal = "hold1"; else config.range = 5; } });
+      if (avgPlies > 125) critics.push({ tone: "info", text: `Long matches (avg ${Math.round(avgPlies)} plies).`, fixLabel: "Shrink Board + Portals", fix: () => { config.size = Math.max(9, config.size - 2); config.portals = true; } });
+      if (!critics.length) critics.push({ tone: "good", text: `Balanced, snappy ruleset! Avg ${Math.round(avgPlies)} plies & ${avgCaps.toFixed(1)} captures/game.` });
+
+      return { total, grade, verdict: total >= 80 ? "Share-ready! Great pacing and balance." : total >= 65 ? "Playable & fun—minor tuning optional." : "Rule bottlenecks detected.", sub: { Decisive: sDec, Fair: sFair, Pacing: sPace, Drama: sDrama }, wins, draws, goalRate, avgPlies, avgCaps, avgKingFalls, critics };
+    }
+
+    // =========================================================================
+    // Shareable URL Encoding (#g=base64)
+    // =========================================================================
+    function encodeSharePayload() {
+      const customAgents = agentRoster.filter(a => !["rushbot","backstab","ironwall","diplomat","chaos","grandmaster"].includes(a.id))
+        .map(({ _compiled, ...rest }) => rest);
+      const payload = { cfg: config, tiles: customTiles, seats: seatAgents, customAgents };
+      const json = JSON.stringify(payload);
+      return btoa(unescape(encodeURIComponent(json)));
+    }
+
+    function tryLoadFromHash() {
+      try {
+        const hash = window.location.hash || "";
+        const m = hash.match(/g=([A-Za-z0-9+/=]+)/);
+        if (!m) return false;
+        const data = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+        if (data.cfg) config = { ...PRESETS.redSquare, ...data.cfg };
+        if (data.tiles) customTiles = data.tiles;
+        if (data.seats) seatAgents = { ...seatAgents, ...data.seats };
+        if (Array.isArray(data.customAgents)) {
+          for (const ca of data.customAgents) {
+            if (!agentRoster.some(a => a.id === ca.id)) agentRoster.push(ca);
+          }
+        }
+        return true;
+      } catch { return false; }
+    }
+
+    // =========================================================================
+    // UI Rendering & Controllers
+    // =========================================================================
+    let liveState = null, liveTimer = null, selectedSq = null, legalHighlights = [];
+
+    function showToast(msg) {
+      const el = document.getElementById("globalToast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 4000);
+    }
+
+    function switchView(v) {
+      activeView = v;
+      ["arena", "rules", "agents"].forEach(id => {
+        document.getElementById("view-" + id).classList.toggle("hidden", id !== v);
+      });
+      document.querySelectorAll(".nav-tab").forEach(btn => {
+        const on = btn.dataset.view === v;
+        btn.className = `nav-tab px-3 py-1.5 rounded-md cursor-pointer transition ${
+          on ? "bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium"
+        }`;
+      });
+      if (v === "rules") renderPainterBoard();
+      if (v === "agents") renderEloTable();
+      if (v === "arena") renderArena();
+    }
+
+    function syncRuleInputs() {
+      document.getElementById("gameTitleInput").value = config.title || "Custom Chess";
+      document.getElementById("cfgSize").value = String(config.size);
+      document.getElementById("cfgPlayers").value = String(config.players);
+      document.getElementById("cfgArmy").value = config.army;
+      document.getElementById("cfgGoal").value = config.goal;
+      document.getElementById("cfgPortals").checked = config.portals;
+      document.getElementById("cfgLava").checked = config.lava;
+      document.getElementById("cfgPromo").checked = config.promo;
+      document.getElementById("cfgPawn").value = config.pawn;
+      document.getElementById("cfgKingSpeed").value = String(config.kingSpeed);
+      document.getElementById("cfgRange").value = String(config.range);
+      document.getElementById("cfgSuperKnight").checked = config.superKnight;
+      document.getElementById("cfgSurrender").value = config.surrender;
+      document.getElementById("cfgDiplomacy").value = config.diplomacy;
+    }
+
+    function readRuleInputs() {
+      config = {
+        ...config,
+        title: document.getElementById("gameTitleInput").value.trim() || "Custom Chess",
+        size: parseInt(document.getElementById("cfgSize").value, 10),
+        players: parseInt(document.getElementById("cfgPlayers").value, 10),
+        army: document.getElementById("cfgArmy").value,
+        goal: document.getElementById("cfgGoal").value,
+        portals: document.getElementById("cfgPortals").checked,
+        lava: document.getElementById("cfgLava").checked,
+        promo: document.getElementById("cfgPromo").checked,
+        pawn: document.getElementById("cfgPawn").value,
+        kingSpeed: parseInt(document.getElementById("cfgKingSpeed").value, 10),
+        range: parseInt(document.getElementById("cfgRange").value, 10),
+        superKnight: document.getElementById("cfgSuperKnight").checked,
+        surrender: document.getElementById("cfgSurrender").value,
+        diplomacy: document.getElementById("cfgDiplomacy").value,
+      };
+    }
+
+    function resetLiveMatch(rebuildTiles = false) {
+      stopWatch();
+      if (rebuildTiles) customTiles = buildDefaultTiles(config);
+      liveState = createGameState(config, customTiles, seatAgents);
+      selectedSq = null; legalHighlights = [];
+      renderArena();
+      if (activeView === "rules") renderPainterBoard();
+    }
+
+    function renderGridInto(container, st, isPainter) {
+      const N = st.cfg.size;
+      container.innerHTML = "";
+      container.style.display = "grid";
+      container.style.gridTemplateColumns = `16px repeat(${N}, minmax(0, 1fr))`;
+      container.style.gridTemplateRows = `repeat(${N}, minmax(0, 1fr)) 16px`;
+      const last = isPainter ? null : st.lastMove;
+      const legalSet = isPainter ? new Set() : new Set(legalHighlights);
+      const tf = N >= 15 ? "text-[11px] sm:text-xs" : N >= 13 ? "text-xs sm:text-base" : "text-sm sm:text-lg";
+
+      for (let y = N - 1; y >= 0; y--) {
+        const r = document.createElement("div");
+        r.className = "flex items-center justify-center text-[9px] font-mono text-[var(--muted-foreground)] bg-[var(--background)]";
+        r.textContent = String(y + 1);
+        container.appendChild(r);
+
+        for (let x = 0; x < N; x++) {
+          const sq = xyToSq(x, y), tile = st.tiles[sq], pc = st.board[sq];
+          const cell = document.createElement("div");
+          let cls = "relative flex items-center justify-center cursor-pointer ";
+          cls += tile === "goal" ? "sq-goal " : tile === "portal" ? "sq-portal " : tile === "lava" ? "sq-lava " : tile === "promo" ? "sq-promo " : ((x+y)%2 ? "sq-dark " : "sq-light ");
+          if (last && last.from === sq) cls += "sq-from ";
+          if (last && last.to === sq) cls += "sq-to ";
+          if (!isPainter && selectedSq === sq) cls += "sq-sel ";
+          cell.className = cls;
+          cell.title = tile ? `${sq} (${tile})` : sq;
+
+          if (!pc && tile) {
+            const sp = document.createElement("span");
+            sp.className = "text-[9px] sm:text-xs font-bold text-white/95 pointer-events-none";
+            sp.textContent = tile === "goal" ? sq : tile === "portal" ? "🌀" : tile === "lava" ? "🌋" : "⭐";
+            cell.appendChild(sp);
+          }
+          if (pc) {
+            const tk = document.createElement("div");
+            tk.className = `piece-token p-${pc.owner} ${pc.type === "K" ? "piece-king" : ""} ${tf}`;
+            tk.textContent = PIECE_GLYPHS[pc.type];
+            cell.appendChild(tk);
+          }
+          if (legalSet.has(sq)) {
+            const ov = document.createElement("div");
+            ov.className = pc ? "legal-cap" : "legal-dot";
+            cell.appendChild(ov);
+          }
+          cell.addEventListener("click", () => isPainter ? onPainterClick(sq) : onArenaClick(sq));
+          container.appendChild(cell);
+        }
+      }
+      const c = document.createElement("div"); c.className = "bg-[var(--background)]"; container.appendChild(c);
+      for (let x = 0; x < N; x++) {
+        const f = document.createElement("div");
+        f.className = "flex items-center justify-center text-[9px] font-mono text-[var(--muted-foreground)] bg-[var(--background)]";
+        f.textContent = COLS[x];
+        container.appendChild(f);
+      }
+    }
+
+    function renderArena() {
+      const st = liveState;
+      renderGridInto(document.getElementById("arenaBoard"), st, false);
+
+      const ap = st.winner || st.players[st.turnIndex];
+      const ag = getAgent(st.seatMap[ap]);
+      document.getElementById("liveDot").style.background = PLAYER_META[ap].color;
+      if (st.winner) {
+        document.getElementById("liveStatus").textContent = `🏆 ${st.winReason}`;
+      } else {
+        const isH = ap === "P1" && document.getElementById("chkPlayHuman").checked;
+        document.getElementById("liveStatus").textContent = `R${st.round} · Turn: ${isH ? "You (Azure)" : `${ag.icon} ${ag.name} (${PLAYER_META[ap].name})`}`;
+      }
+      document.getElementById("liveMeta").textContent = `Ply ${st.ply} · ${st.stats.captures} cap`;
+
+      // Seat Lineup with Agent Selector Dropdowns
+      const lineup = document.getElementById("seatLineup");
+      lineup.innerHTML = "";
+      for (const p of st.players) {
+        const meta = PLAYER_META[p];
+        const alive = st.alive.includes(p);
+        let cnt = 0;
+        for (const pc of Object.values(st.board)) if (pc.owner === p) cnt++;
+        const curAg = getAgent(seatAgents[p]);
+
+        const card = document.createElement("div");
+        card.className = `p-2.5 rounded-lg border text-xs space-y-1.5 ${
+          st.winner === p ? "border-yellow-400 bg-yellow-500/10" : !alive ? "border-[var(--border)] bg-[var(--background)] opacity-50" : ap === p ? "border-[var(--primary)] bg-[var(--background)]" : "border-[var(--border)] bg-[var(--background)]"
+        }`;
+        const opts = agentRoster.map(a => `<option value="${a.id}" ${a.id === curAg.id ? "selected" : ""}>${a.icon} ${a.name} (${a.elo})</option>`).join("");
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${meta.color}"></span>${p} ${meta.name}
+            </span>
+            <span class="font-mono text-[11px] text-[var(--muted-foreground)]">${alive ? `${cnt} pcs` : "☠ OUT"}</span>
+          </div>
+          <select data-seat="${p}" class="seat-select w-full rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-[11px] font-medium">${opts}</select>
+        `;
+        card.querySelector("select").addEventListener("change", (e) => {
+          seatAgents[p] = e.target.value;
+          liveState.seatMap[p] = e.target.value;
+          renderArena();
+        });
+        lineup.appendChild(card);
+      }
+
+      // Rule Chips
+      const chips = [
+        `${config.size}×${config.size}`, `${config.players}P`,
+        config.goal === "instant" ? "🟥 Instant Win" : config.goal === "hold1" ? "🟥 Hold 1 Round" : "☠ Elimination Only",
+        `Pawn: ${config.pawn}`,
+        config.surrender === "inherit" ? "👑 Surrender Army" : config.surrender === "freeze" ? "🪨 Freeze Stone" : "💨 Vanish",
+        config.diplomacy === "dynamic" ? "🤝 Dynamic Pacts" : config.diplomacy === "teams" ? "⚔️ 2v2 Teams" : "🔥 Pure FFA",
+      ];
+      if (config.portals) chips.push("🌀 Portals");
+      if (config.lava) chips.push("🌋 Lava");
+      if (config.promo) chips.push("⭐ Promo Pads");
+      if (config.kingSpeed > 1) chips.push("👟 Swift King");
+      if (config.superKnight) chips.push("🐴 Super Knights");
+      document.getElementById("ruleChips").innerHTML = chips.map(c => `<span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)]">${c}</span>`).join("");
+
+      // Live Feed
+      const feed = document.getElementById("liveFeed");
+      if (!st.log.length) {
+        feed.innerHTML = `<div class="text-[var(--muted-foreground)] text-center py-6">Hit <strong>▶ Watch Live Match</strong> to watch these AI agents clash—or swap any seat's agent above!</div>`;
+      } else {
+        feed.innerHTML = "";
+        for (const m of [...st.log].reverse().slice(0, 25)) {
+          const meta = PLAYER_META[m.player], mAg = getAgent(m.agentId);
+          const row = document.createElement("div");
+          row.className = "p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-0.5";
+          const cap = m.captured ? ` ×${PLAYER_META[m.captured.owner].name[0]}${m.captured.type}` : "";
+          let h = `<div class="flex justify-between"><span><strong style="color:${meta.color}">${mAg.icon} ${mAg.name}</strong> <span class="font-mono">${PIECE_GLYPHS[m.piece]} ${m.from}→${m.to}${cap}</span></span><span class="font-mono text-[10px] text-[var(--muted-foreground)]">#${m.ply}</span></div>`;
+          if (m.notes.length) h += `<div class="text-[11px] font-semibold text-amber-500">${m.notes.join(" · ")}</div>`;
+          if (m.diplomacy) h += `<div class="text-[11px] text-[var(--muted-foreground)]">💬 “${m.diplomacy}”</div>`;
+          row.innerHTML = h;
+          feed.appendChild(row);
+        }
+      }
+    }
+
+    function renderPainterBoard() {
+      document.querySelectorAll(".paint-btn").forEach(b => {
+        const on = b.dataset.paint === paintMode;
+        b.className = `paint-btn px-2 py-1 rounded border cursor-pointer ${on ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]" : "bg-[var(--background)] border-[var(--border)]"}`;
+      });
+      renderGridInto(document.getElementById("painterBoard"), createGameState(config, customTiles, seatAgents), true);
+    }
+
+    function onPainterClick(sq) {
+      if (paintMode === "erase" || customTiles[sq] === paintMode) delete customTiles[sq];
+      else customTiles[sq] = paintMode;
+      resetLiveMatch(false);
+    }
+
+    function onArenaClick(sq) {
+      if (liveState.winner) return;
+      const ap = liveState.players[liveState.turnIndex];
+      if (!(ap === "P1" && document.getElementById("chkPlayHuman").checked)) return;
+      if (selectedSq && legalHighlights.includes(sq)) {
+        applyMove(liveState, selectedSq, sq, {}, true);
+        selectedSq = null; legalHighlights = [];
+        renderArena();
+        return;
+      }
+      const pc = liveState.board[sq];
+      if (pc && pc.owner === "P1") { selectedSq = sq; legalHighlights = getPieceMoves(liveState, sq); }
+      else { selectedSq = null; legalHighlights = []; }
+      renderArena();
+    }
+
+    function stopWatch() {
+      if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+      document.getElementById("btnWatch").textContent = "▶ Watch Live Match";
+    }
+
+    function stepArenaOnce() {
+      if (liveState.winner || liveState.ply >= MAX_PLIES) { stopWatch(); return; }
+      const ap = liveState.players[liveState.turnIndex];
+      if (ap === "P1" && document.getElementById("chkPlayHuman").checked) { stopWatch(); return; }
+      const mv = pickAgentMove(liveState, true);
+      if (!mv) { stopWatch(); return; }
+      applyMove(liveState, mv.from, mv.to, { diplomacy: mv.diplomacy, allies: mv.allies }, true);
+      renderArena();
+      if (liveState.winner) stopWatch();
+    }
+
+    function toggleWatch() {
+      if (liveTimer) { stopWatch(); return; }
+      if (liveState.winner) resetLiveMatch(false);
+      document.getElementById("btnWatch").textContent = "⏸ Pause Match";
+      const sp = parseInt(document.getElementById("liveSpeed").value, 10) || 180;
+      liveTimer = setInterval(stepArenaOnce, sp);
+    }
+
+    // --- 24-Game Design Health Scorer ---
+    let batchBusy = false;
+    function runDesignBatch() {
+      if (batchBusy) return;
+      batchBusy = true;
+      const BATCH = 24, cfgSnap = { ...config }, tilesSnap = { ...customTiles }, results = [];
+      const pw = document.getElementById("batchProgressWrap"), pb = document.getElementById("batchProgressBar"), pp = document.getElementById("batchProgressPct"), pl = document.getElementById("batchProgressLabel");
+      pw.classList.remove("hidden");
+      function step() {
+        const end = Math.min(BATCH, results.length + 2);
+        while (results.length < end) results.push(runFastMatch(cfgSnap, tilesSnap, seatAgents));
+        const pct = Math.round((results.length / BATCH) * 100);
+        pb.style.width = pct + "%"; pp.textContent = pct + "%"; pl.textContent = `Testing ${results.length}/${BATCH} games...`;
+        if (results.length < BATCH) setTimeout(step, 10);
+        else {
+          batchBusy = false;
+          setTimeout(() => pw.classList.add("hidden"), 400);
+          const rep = evaluateDesign(results, cfgSnap);
+          document.getElementById("scoreNum").textContent = String(rep.total);
+          const ge = document.getElementById("scoreGrade");
+          ge.textContent = `Grade ${rep.grade}`;
+          ge.className = `px-2 py-0.5 rounded text-xs font-bold ${rep.total >= 80 ? "bg-emerald-500/15 text-emerald-500" : rep.total >= 65 ? "bg-amber-500/15 text-amber-500" : "bg-rose-500/15 text-rose-500"}`;
+          document.getElementById("scoreVerdict").textContent = rep.verdict;
+          document.getElementById("subScores").innerHTML = Object.entries(rep.sub).map(([k, v]) => `<div class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-center"><div class="text-[9px] text-[var(--muted-foreground)]">${k}</div><div class="font-mono font-bold">${v}</div></div>`).join("");
+          document.getElementById("statPlies").textContent = rep.avgPlies.toFixed(0);
+          document.getElementById("statCaps").textContent = rep.avgCaps.toFixed(1);
+          document.getElementById("statKingFalls").textContent = rep.avgKingFalls.toFixed(1);
+          document.getElementById("statGoalRate").textContent = cfgSnap.goal === "off" ? "Off" : `${Math.round(rep.goalRate*100)}%`;
+          document.getElementById("winRateBars").innerHTML = activePlayerList(cfgSnap).map(p => {
+            const pctW = Math.round((rep.wins[p] / BATCH) * 100);
+            return `<div class="space-y-0.5"><div class="flex justify-between text-[11px]"><span>${p} ${PLAYER_META[p].name}</span><span class="font-mono">${rep.wins[p]}W (${pctW}%)</span></div><div class="w-full h-2 rounded-full bg-[var(--background)] overflow-hidden border border-[var(--border)]"><div class="h-full ${PLAYER_META[p].bg}" style="width:${pctW}%"></div></div></div>`;
+          }).join("");
+          const cl = document.getElementById("criticList"); cl.innerHTML = "";
+          for (const c of rep.critics) {
+            const d = document.createElement("div");
+            d.className = `p-2 rounded-lg border space-y-1 ${c.tone === "good" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500" : "border-amber-500/30 bg-amber-500/10 text-amber-500"}`;
+            d.innerHTML = `<p>${c.text}</p>`;
+            if (c.fix) {
+              const fb = document.createElement("button");
+              fb.className = "px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-semibold cursor-pointer";
+              fb.textContent = `Fix: ${c.fixLabel} & Re-Score`;
+              fb.addEventListener("click", () => { c.fix(); syncRuleInputs(); resetLiveMatch(true); runDesignBatch(); });
+              d.appendChild(fb);
+            }
+            cl.appendChild(d);
+          }
+        }
+      }
+      setTimeout(step, 10);
+    }
+
+    // --- Elo Tournament Runner ---
+    let tourneyBusy = false;
+    function renderEloTable() {
+      const sorted = [...agentRoster].sort((a, b) => b.elo - a.elo);
+      const tbody = document.getElementById("eloTableBody");
+      tbody.innerHTML = "";
+      sorted.forEach((ag, idx) => {
+        const wr = ag.games ? Math.round((ag.wins / ag.games) * 100) + "%" : "—";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="py-2 pr-2 font-mono text-[var(--muted-foreground)]">${idx + 1}</td>
+          <td class="py-2 pr-2 font-semibold">${ag.icon} ${ag.name}</td>
+          <td class="py-2 pr-2"><span class="px-1.5 py-0.5 rounded text-[10px] border border-[var(--border)] bg-[var(--background)]">${ag.mode === "code" ? "JS Code" : "Prompt/Sliders"}</span></td>
+          <td class="py-2 pr-2 text-right font-mono font-bold">${ag.elo}</td>
+          <td class="py-2 pr-2 text-right font-mono text-[var(--muted-foreground)]">${ag.wins}/${ag.games}</td>
+          <td class="py-2 pr-2 text-right font-mono">${wr}</td>
+          <td class="py-2 pr-2 text-right font-mono">${ag.kingCaps}</td>
+          <td class="py-2 text-right"><button class="put-p1 px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-medium cursor-pointer">Play as P1</button></td>
+        `;
+        tr.querySelector(".put-p1").addEventListener("click", () => {
+          seatAgents.P1 = ag.id;
+          resetLiveMatch(false);
+          switchView("arena");
+          showToast(`${ag.icon} ${ag.name} assigned to Seat P1 (Azure)!`);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function runEloTournament() {
+      if (tourneyBusy) return;
+      tourneyBusy = true;
+      const TOTAL = 32;
+      let done = 0;
+      const tw = document.getElementById("tourneyProgressWrap"), tb = document.getElementById("tourneyBar"), tp = document.getElementById("tourneyPct"), tl = document.getElementById("tourneyLabel");
+      tw.classList.remove("hidden");
+      const pList = activePlayerList(config);
+
+      function step() {
+        const end = Math.min(TOTAL, done + 2);
+        while (done < end) {
+          // Pick random distinct agents from roster for seats
+          const pool = [...agentRoster].sort(() => Math.random() - 0.5);
+          const sm = {};
+          pList.forEach((p, i) => sm[p] = pool[i % pool.length].id);
+          const res = runFastMatch(config, customTiles, sm);
+          updateEloFromMatch(res);
+          done++;
+        }
+        const pct = Math.round((done / TOTAL) * 100);
+        tb.style.width = pct + "%"; tp.textContent = pct + "%"; tl.textContent = `Played ${done}/${TOTAL} tournament matches...`;
+        renderEloTable();
+        if (done < TOTAL) setTimeout(step, 10);
+        else {
+          tourneyBusy = false;
+          setTimeout(() => tw.classList.add("hidden"), 450);
+          showToast(`🏆 32-match tournament complete on "${config.title}"!`);
+        }
+      }
+      setTimeout(step, 10);
+    }
+
+    // --- Natural Language Quick-Parser ---
+    function applyPrompt(raw) {
+      const t = raw.toLowerCase();
+      const sm = t.match(/\b(9|11|13|15)\b/);
+      if (sm) config.size = parseInt(sm[1], 10);
+      if (/\b(2p|1v1|2\s*player)\b/.test(t)) config.players = 2;
+      if (/\b(4p|4\s*player)\b/.test(t)) config.players = 4;
+      if (/\bportal\b/.test(t)) config.portals = true;
+      if (/\blava|wall\b/.test(t)) config.lava = true;
+      if (/\bpromo\b/.test(t)) config.promo = true;
+      if (/\bhold|hill\b/.test(t)) config.goal = "hold1";
+      else if (/\bno\s*red|deathmatch\b/.test(t)) config.goal = "off";
+      if (/\bswift\s*king\b/.test(t)) config.kingSpeed = 2;
+      if (/\bsuper\s*knight\b/.test(t)) config.superKnight = true;
+      if (/\bfreeze|stone\b/.test(t)) config.surrender = "freeze";
+      if (/\bvanish\b/.test(t)) config.surrender = "vanish";
+      if (/\b2v2|team\b/.test(t)) config.diplomacy = "teams";
+      syncRuleInputs();
+      resetLiveMatch(true);
+      showToast("Updated rules from prompt!");
+    }
+
+    // --- Event Wiring ---
+    document.querySelectorAll(".nav-tab").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
+    document.querySelectorAll(".jump-btn").forEach(b => b.addEventListener("click", () => switchView(b.dataset.jump)));
+    document.querySelectorAll(".paint-btn").forEach(b => b.addEventListener("click", () => { paintMode = b.dataset.paint; renderPainterBoard(); }));
+    document.querySelectorAll(".preset-btn").forEach(b => b.addEventListener("click", () => {
+      config = { ...PRESETS[b.dataset.preset] };
+      syncRuleInputs(); resetLiveMatch(true);
+      showToast(`Loaded preset: ${config.title}`);
+    }));
+
+    document.getElementById("gameTitleInput").addEventListener("input", () => { config.title = document.getElementById("gameTitleInput").value.trim() || "Custom Chess"; });
+    document.querySelectorAll("#cfgSize,#cfgPlayers,#cfgArmy,#cfgGoal,#cfgPortals,#cfgLava,#cfgPromo,#cfgPawn,#cfgKingSpeed,#cfgRange,#cfgSuperKnight,#cfgSurrender,#cfgDiplomacy")
+      .forEach(el => el.addEventListener("change", () => { readRuleInputs(); resetLiveMatch(true); }));
+
+    document.getElementById("promptForm").addEventListener("submit", (e) => { e.preventDefault(); applyPrompt(document.getElementById("promptInput").value); });
+    document.getElementById("btnWatch").addEventListener("click", toggleWatch);
+    document.getElementById("btnStep").addEventListener("click", () => { stopWatch(); stepArenaOnce(); });
+    document.getElementById("btnResetMatch").addEventListener("click", () => resetLiveMatch(false));
+    document.getElementById("chkPlayHuman").addEventListener("change", () => { selectedSq = null; legalHighlights = []; renderArena(); });
+    document.getElementById("liveSpeed").addEventListener("change", () => { if (liveTimer) { stopWatch(); toggleWatch(); } });
+
+    document.getElementById("btnShuffleLineup").addEventListener("click", () => {
+      const sh = [...agentRoster].sort(() => Math.random() - 0.5);
+      ["P1","P2","P3","P4"].forEach((p, i) => seatAgents[p] = sh[i % sh.length].id);
+      resetLiveMatch(false);
+    });
+
+    document.getElementById("btnRunBatch").addEventListener("click", runDesignBatch);
+    document.getElementById("btnRunTournament").addEventListener("click", runEloTournament);
+    document.getElementById("btnResetElo").addEventListener("click", () => {
+      agentRoster.forEach(a => { a.elo = 1200; a.games = 0; a.wins = 0; a.kingCaps = 0; });
+      renderEloTable();
+    });
+
+    // Agent Creator Sliders & Code Mode
+    [["slRush","valRush"],["slAggro","valAggro"],["slHunt","valHunt"],["slSafe","valSafe"],["slLoyal","valLoyal"]].forEach(([s, v]) => {
+      document.getElementById(s).addEventListener("input", (e) => document.getElementById(v).textContent = e.target.value);
+    });
+    document.getElementById("agentModeSlider").addEventListener("click", () => {
+      agentCreateMode = "sliders";
+      document.getElementById("sliderPanel").classList.remove("hidden");
+      document.getElementById("codePanel").classList.add("hidden");
+      document.getElementById("agentModeSlider").className = "px-2 py-1 rounded font-semibold cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]";
+      document.getElementById("agentModeCode").className = "px-2 py-1 rounded font-medium cursor-pointer";
+    });
+    document.getElementById("agentModeCode").addEventListener("click", () => {
+      agentCreateMode = "code";
+      document.getElementById("sliderPanel").classList.add("hidden");
+      document.getElementById("codePanel").classList.remove("hidden");
+      document.getElementById("agentModeCode").className = "px-2 py-1 rounded font-semibold cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]";
+      document.getElementById("agentModeSlider").className = "px-2 py-1 rounded font-medium cursor-pointer";
+    });
+
+    document.getElementById("btnSaveAgent").addEventListener("click", () => {
+      const icon = document.getElementById("agIcon").value.trim() || "🤖";
+      const name = document.getElementById("agName").value.trim() || "CustomBot";
+      const catchphrase = document.getElementById("agCatchphrase").value.trim() || "Let the best agent win!";
+      const codeErr = document.getElementById("codeErr");
+      codeErr.classList.add("hidden");
+
+      const newAg = {
+        id: "custom_" + Date.now().toString(36),
+        icon, name, mode: agentCreateMode, catchphrase,
+        elo: 1200, games: 0, wins: 0, kingCaps: 0,
+      };
+      if (agentCreateMode === "sliders") {
+        newAg.rush = parseInt(document.getElementById("slRush").value, 10);
+        newAg.aggro = parseInt(document.getElementById("slAggro").value, 10);
+        newAg.hunt = parseInt(document.getElementById("slHunt").value, 10);
+        newAg.safe = parseInt(document.getElementById("slSafe").value, 10);
+        newAg.loyal = parseInt(document.getElementById("slLoyal").value, 10);
+      } else {
+        const code = document.getElementById("agCode").value;
+        try {
+          const fn = new Function("m", code);
+          fn({ from:"a1", to:"b2", piece:"K", pieceVal:100, captured:null, capturedVal:0, isGoal:false, isPromo:false, isPortal:false, distBefore:6, distAfter:5, destAttacked:false, fromAttacked:false, kingInDanger:false, isAllyTarget:false });
+          newAg.code = code;
+          newAg._compiled = fn;
+        } catch (err) {
+          codeErr.textContent = "Syntax / runtime error: " + err.message;
+          codeErr.classList.remove("hidden");
+          return;
+        }
+      }
+      agentRoster.push(newAg);
+      seatAgents.P1 = newAg.id;
+      renderEloTable();
+      renderArena();
+      showToast(`Added ${icon} ${name} to the Arena Roster and placed it in Seat P1!`);
+    });
+
+    // Share Link & Export JSON
+    document.getElementById("btnShareLink").addEventListener("click", async () => {
+      const encoded = encodeSharePayload();
+      const url = `${window.location.origin}${window.location.pathname}#g=${encoded}`;
+      try {
+        window.history.replaceState(null, "", "#g=" + encoded);
+      } catch {}
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("🔗 Shareable game & agent URL copied to clipboard! Anyone opening it loads your exact rules & custom agents.");
+      } catch {
+        showToast("🔗 URL hash updated (#g=...)! Copy the address bar to share your exact game & custom agents.");
+      }
+    });
+
+    document.getElementById("btnExportJson").addEventListener("click", async () => {
+      const txt = JSON.stringify({ title: config.title, rules: config, tiles: customTiles, seats: seatAgents }, null, 2);
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast("📋 Game ruleset JSON copied to clipboard!");
+      } catch {
+        showToast("JSON ready in console.");
+        console.log(txt);
+      }
+    });
+
+    // Boot
+    const loadedFromUrl = tryLoadFromHash();
+    syncRuleInputs();
+    if (!loadedFromUrl) customTiles = buildDefaultTiles(config);
+    resetLiveMatch(false);
+    switchView("arena");
+    if (loadedFromUrl) showToast(`Loaded shared game "${config.title}" from URL!`);
+  </script>
+</body>
+</html>
